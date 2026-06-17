@@ -1,5 +1,28 @@
 from datetime import date, timedelta
 
+#parte das empresas
+# Classe das empresas
+
+class Empresa:
+    def __init__(self, nome, cnpj):
+        self.nome = nome
+        self.cnpj = cnpj
+
+    def get_nome(self):
+        return self.nome
+
+    def get_cnpj(self):
+        return self.cnpj
+
+    def set_nome(self, nome):
+        self.nome = nome
+
+    def set_cnpj(self, cnpj):
+        self.cnpj = cnpj
+
+    def __str__(self):
+        return f"Empresa: {self.nome} | CNPJ: {self.cnpj}"
+
 #parte dos clientes
 class Cliente:
     
