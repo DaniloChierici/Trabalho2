@@ -1,5 +1,16 @@
 from datetime import date, timedelta
 
+#renavam
+def validar_renavam(renavam):
+    renavam = renavam.strip()
+
+    if not renavam.isdigit():
+        return False
+
+    if len(renavam) != 11:
+        return False
+
+    return True
 #parte das empresas
 # Classe das empresas
 
@@ -58,31 +69,30 @@ class Cliente:
 class Veiculo:
     Veiculos = {}
 
-    def __init__(self, codigo_re, tipo_Veiculo, preco_diaria: float, status):
-       
-        self.codigo_re = codigo_re
-        self.tipo_Veiculo = tipo_Veiculo
+    def __init__(self, renavam, modelo, quilometragem_total, preco_diaria, status=False):
+        self.renavam = renavam
+        self.modelo = modelo
+        self.quilometragem_total = quilometragem_total
         self.preco_diaria = preco_diaria
-        self.status = status
-       
-        Veiculo.Veiculos[codigo_re] = {
-            'Tipo do Veiculo': self.tipo_Veiculo,
-            'Preço diaria': self.preco_diaria,
-            'Status': 'disponivel' if self.status != 'ocupado' else 'ocupado'
+        self.locado = status
+
+        Veiculo.Veiculos[renavam] = {
+            'Modelo': self.modelo,
+            'Quilometragem total': self.quilometragem_total,
+            'Preço diária': self.preco_diaria,
+            'Locado': self.locado
         }
-    
+
     def __str__(self):
-       
-        return f'Numero Veiculo: {self.codigo_re}, Tipo do Veiculo: {self.tipo_Veiculo}, Preco diaria: {self.preco_diaria}, Status: {self.status}'
+        status = "Locado" if self.locado else "Disponível"
+        return f"RENAVAM: {self.renavam} | Modelo: {self.modelo} | Km total: {self.quilometragem_total} | Diária: R$ {self.preco_diaria:.2f} | Status: {status}"
 
-    def ocupar(self):
-       
-        self.status = 'ocupado'
+    def IniciarLocacao(self):
+        self.locado = True
 
-    def liberar(self):
-       
-        self.status = 'disponivel'
-
+    def FinalizarLocacao(self, quilometragemRodada):
+        self.quilometragem_total += quilometragemRodada
+        self.locado = False
 
 class Reserva:
     
@@ -109,26 +119,32 @@ class GerenciadordeReservas:
         self.reservas_arquivo = 'Projeto POO e flet/reserva.txt'
     
     
-    def adicionar_Veiculo(self, codigo_re, tipo_Veiculo, preco_diaria: float):
-       
-        if codigo_re in [q.codigo_re for q in self.Veiculos]:
-            print('O Veiculo já está registrado no sistema.')
+    def adicionar_Veiculo(self, renavam, modelo, quilometragem_total, preco_diaria):
+        if not validar_renavam(renavam):
+            print("RENAVAM inválido. Ele deve conter exatamente 11 números.")
             return
-        Veiculo = Veiculo(codigo_re, tipo_Veiculo, preco_diaria, 'disponivel')
-        self.Veiculos.append(Veiculo)
-        print(f'Veiculo {codigo_re} adicionado com sucesso!')
-        return Veiculo
 
-    def adicionar_cliente(self, nome, endereco, cpf, codigo,idade):
-        
+        if renavam in [v.renavam for v in self.Veiculos]:
+            print("Esse RENAVAM já está cadastrado no sistema.")
+            return
+
+        veiculo = Veiculo(renavam, modelo, quilometragem_total, preco_diaria, False)
+        self.Veiculos.append(veiculo)
+
+        print(f"Veículo de RENAVAM {renavam} cadastrado com sucesso!")
+        return veiculo
+
+    def adicionar_cliente(self, nome, endereco, cpf, codigo, idade):
+    
         if codigo in [c.codigo for c in self.clientes]:
             print('O cliente ID já está cadastrado')
             return
         
-        hospede = Cliente(nome, endereco, cpf, codigo)
-        self.clientes.append(hospede)
+        cliente = Cliente(nome, endereco, cpf, codigo, idade)
+        self.clientes.append(cliente)
+
         print(f'Cliente {nome} cadastrado com sucesso!')
-        return hospede
+        return cliente
     
     def listar_Veiculos(self):
         
@@ -139,33 +155,34 @@ class GerenciadordeReservas:
         else:
             print('Nenhum Veiculo encontrado.')
 
-    def reservar_Veiculo(self, codigo_re, id_cliente, dias: int):
-        
-        Veiculo = next((q for q in self.Veiculos if q.codigo_re == codigo_re), None)
-       
-        if not Veiculo:
-            print('Nenhum Veiculo encontrado.')
-            return
-       
-        hospede = next((h for h in self.clientes if h.codigo == id_cliente), None)
-        
-        if not hospede:
-            print('Nenhum hospede encontrado.')
+    def reservar_Veiculo(self, renavam, id_cliente, dias: int):
+        veiculo = self.buscar_Veiculo(renavam)
+
+        if not veiculo:
+            print("Nenhum veículo encontrado com esse RENAVAM.")
             return
 
-        hospede.dias_estadias = dias        
-        reserva = Reserva(hospede, Veiculo, date.today(), dias)
+        cliente = self.buscar_cliente(id_cliente)
 
-        if Veiculo.status == 'disponivel':
-            
-            Veiculo.ocupar()
-            print(f"Reserva feita para {hospede.nome} no Veiculo {Veiculo.codigo_re}!")
-            self.reservas.append(reserva)
-            hospede.historico_reservas.append(reserva)
-            return reserva
-  
-        else:
-            print('O Veiculo já está ocupado...')
+        if not cliente:
+            print("Nenhum cliente encontrado.")
+            return
+
+        if veiculo.locado:
+            print("O veículo já está locado.")
+            return
+
+        cliente.dias_estadias = dias
+
+        reserva = Reserva(cliente, veiculo, date.today(), dias)
+
+        veiculo.IniciarLocacao()
+
+        print(f"Locação feita para {cliente.nome} no veículo de RENAVAM {veiculo.renavam}!")
+        self.reservas.append(reserva)
+        cliente.historico_reservas.append(reserva)
+
+        return reserva
 
     @staticmethod
     def pagamento(preco_estadia, dias_estadias):
@@ -177,29 +194,32 @@ class GerenciadordeReservas:
       
         return next((h for h in self.clientes if h.codigo ==id_cliente),None)
     
-    def buscar_Veiculo(self,codigo_re):
-       
-        return next((q for q in self.Veiculos if q.codigo_re == codigo_re),None)
+    def buscar_Veiculo(self, renavam):
+        return next((v for v in self.Veiculos if v.renavam == renavam), None)
     
-    def liberar_Veiculo(self, codigo_re, id_cliente):
-        
-        Veiculo = self.buscar_Veiculo(codigo_re)
-        if not Veiculo:
-            print('Nenhum Veiculo encontrado')
-            return
-        
-        hospede = self.buscar_cliente(id_cliente)
+    def liberar_Veiculo(self, renavam, id_cliente, quilometragem_rodada):
+        veiculo = self.buscar_Veiculo(renavam)
 
-        if not hospede:
-            print('Hospede não encontrado.')
+        if not veiculo:
+            print("Nenhum veículo encontrado.")
             return
 
-        if Veiculo.status == 'ocupado':
-            pagar_estadia = self.pagamento(Veiculo.preco_diaria, hospede.dias_estadias)
-            Veiculo.liberar()
-            print(f"Veiculo {Veiculo.codigo_re} liberado. Valor total a pagar: R$ {pagar_estadia:.2f}")
+        cliente = self.buscar_cliente(id_cliente)
+
+        if not cliente:
+            print("Cliente não encontrado.")
+            return
+
+        if veiculo.locado:
+            pagar_estadia = self.pagamento(veiculo.preco_diaria, cliente.dias_estadias)
+
+            veiculo.FinalizarLocacao(quilometragem_rodada)
+
+            print(f"Veículo {veiculo.renavam} liberado.")
+            print(f"Quilometragem atualizada: {veiculo.quilometragem_total} km")
+            print(f"Valor total a pagar: R$ {pagar_estadia:.2f}")
         else:
-            print("O Veiculo já está disponível.")
+            print("O veículo já está disponível.")
 
     def informacoes_clientes(self):
         
@@ -268,45 +288,57 @@ class GerenciadordeReservas:
             match escolha:
                 case 1:
                     try:
-                        numero = int(input('Digite o numero do Veiculo: '))
-                        print('Tipos de Veiculos disponiveis: ')
-                        for Veiculo in tipos_Veiculos:
-                            print(Veiculo) 
-                        Veiculo_escolha = input(f'Escolha o tipo do Veiculo {numero}: ').capitalize()
-                        if Veiculo_escolha not in tipos_Veiculos:
-                            print("Por favor, insira um Veiculo válido. Veiculos disponiveis: Single, Double,Suite")
+                        renavam = input("Digite o RENAVAM do veículo: ").strip()
+
+                        if not validar_renavam(renavam):
+                            print("RENAVAM inválido. Ele deve conter exatamente 11 números.")
                             continue
-                        preco_diaria = float(input(f'Preço diario do Veiculo {numero}:'))
-                        self.adicionar_Veiculo(numero,Veiculo_escolha,preco_diaria)
+
+                        modelo = input("Digite o modelo do veículo: ")
+
+                        quilometragem_total = float(input("Digite a quilometragem total do veículo: "))
+
+                        preco_diaria = float(input(f"Preço diário do veículo {renavam}: "))
+
+                        self.adicionar_Veiculo(renavam, modelo, quilometragem_total, preco_diaria)
+
                     except ValueError:
-                        print('Error, certifique-se  de que as entradas para o Veiculo estão validas')
+                        print("Erro, certifique-se de que as entradas para o veículo estão válidas.")
                 case 2:
                     try:
                         nome = input('Nome do cliente: ')
-                        endereco = input('Telefone para o contato: ')
-                        cpf = input('Email para o contato: ')
+                        endereco = input('Endereço do cliente: ')
+                        cpf = input('CPF do cliente: ')
+                        idade = int(input('Idade do cliente: '))
                         id_cliente = int(input('Id do cliente: '))
-                        self.adicionar_cliente(nome,endereco,cpf,id_cliente)
+
+                        self.adicionar_cliente(nome, endereco, cpf, id_cliente, idade)
+
                     except ValueError:
-                        print('Error, certique-se de que as entradas do cliente são válidas.')
+                        print('Erro, certifique-se de que as entradas do cliente são válidas.')
 
                 case 3:
                     self.informacoes_clientes()
                 case 4:
                     try:
-                        codigo_re = int(input('Numero do Veiculo para a reserva: '))
+                        renavam = input('RENAVAM do veículo para a locação: ').strip()
                         id_cliente = int(input('Id do cliente: '))
-                        dias = int(input('Dias para a hospedagem: '))
-                        self.reservar_Veiculo(codigo_re,id_cliente,dias)
+                        dias = int(input('Dias para a locação: '))
+
+                        self.reservar_Veiculo(renavam, id_cliente, dias)
+
                     except ValueError:
-                        print('Erro ao reservar o Veiculo. Certifique-se de que as entradas para a reserva são válidas.')
+                        print('Erro ao reservar o veículo. Certifique-se de que as entradas são válidas.')
                 case 5:
                     try:
-                        codigo_re = int(input('Numero do Veiculo que foi reservado: '))
-                        id_cliente = int(input('Id do cliente que realizou a reserva: '))
-                        self.liberar_Veiculo(codigo_re,id_cliente)
+                        renavam = input('RENAVAM do veículo que será liberado: ').strip()
+                        id_cliente = int(input('Id do cliente que realizou a locação: '))
+                        quilometragem_rodada = float(input('Quilometragem rodada durante a locação: '))
+
+                        self.liberar_Veiculo(renavam, id_cliente, quilometragem_rodada)
+
                     except ValueError:
-                        print('Erro ao liberar o Veiculo. Certifique-se das entradas.')
+                        print('Erro ao liberar o veículo. Certifique-se das entradas.')
                 case 6:
                     try:
                         id_cliente = int(input('Id do cliente para cancelar a reserva: '))
